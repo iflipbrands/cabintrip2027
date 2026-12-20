@@ -107,11 +107,16 @@ button { font: inherit; }
 .form-help a { color: var(--forest-800); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .form-field { display: grid; gap: 6px; }
 .form-field label, .form-check span { color: var(--forest-900); font-size: 12px; font-weight: 700; }
-.form-field input, .form-field textarea, .form-field select { background: #fffdf8; border: 1px solid var(--cream-300); border-radius: 12px; color: var(--charcoal); font: inherit; padding: 11px 12px; width: 100%; }
+.form-field input:not([type="checkbox"]), .form-field textarea, .form-field select { background: #fffdf8; border: 1px solid var(--cream-300); border-radius: 12px; color: var(--charcoal); font: inherit; padding: 11px 12px; width: 100%; }
 .form-field textarea { min-height: 110px; resize: vertical; }
-.form-multi { border: 0; margin: 0; padding: 0; }
+.form-multi { border: 0; display: grid; gap: 8px; margin: 0; padding: 0; width: 100%; }
 .form-multi legend { color: var(--forest-900); font-size: 12px; font-weight: 700; margin-bottom: 8px; padding: 0; }
-.form-check { align-items: center; display: flex; gap: 10px; }
+.form-check { align-items: center; background: #fffdf8; border: 1px solid var(--cream-300); border-radius: 12px; cursor: pointer; display: flex; gap: 10px; min-height: 44px; padding: 10px 12px; width: 100%; transition: border-color 180ms ease, background 180ms ease; }
+.form-check:hover { background: #fff; border-color: rgba(199, 154, 71, 0.55); }
+.form-check:has(input:focus-visible) { outline: 2px solid var(--brass); outline-offset: 3px; }
+.form-check:has(input:checked) { background: rgba(199, 154, 71, 0.12); border-color: rgba(199, 154, 71, 0.7); }
+.form-check input[type="checkbox"] { accent-color: var(--forest-800); flex: 0 0 16px; height: 16px; margin: 0; padding: 0; width: 16px; }
+.form-check span { flex: 1; line-height: 1.35; min-width: 0; }
 .hp-field { height: 0; left: -10000px; overflow: hidden; position: absolute; width: 0; }
 .form-status { min-height: 1.4em; }
 .form-success { color: var(--forest-700); font-size: 13px; margin: 0; }
