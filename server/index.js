@@ -3,6 +3,15 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createNotionPage, notionConfiguration, validateSubmission } from './notion.js';
+import {
+  MAX_BODY_BYTES,
+  assertBodySize,
+  assertRateLimit,
+  clientIp,
+  isHoneypotTriggered,
+  parseBody,
+  safeError,
+} from './protect.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -10,29 +19,59 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({
+  limit: MAX_BODY_BYTES,
+  verify: (req, _res, buf) => {
+    req.rawBodyLength = buf.length;
+  },
+}));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true });
+});
+
 app.get('/api/notion/status', (_req, res) => {
-  const { hasToken, configuredKinds } = notionConfiguration();
+  const { hasToken, configuredKinds, forms } = notionConfiguration();
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     configured: hasToken && configuredKinds.length > 0,
     configuredKinds,
     formSubmissionsEnabled: hasToken && configuredKinds.length > 0,
+    forms,
     message: hasToken && configuredKinds.length > 0
       ? 'Notion integration is configured for the listed form types.'
-      : 'Configure the server-only Notion environment variables before accepting submissions.',
+      : 'Configure the server-only Notion environment variables and confirmed property mappings before accepting submissions.',
   });
 });
+
 app.post('/api/notion/submit', async (req, res) => {
   try {
-    const { kind, fields } = validateSubmission(req.body);
-    const result = await createNotionPage(kind, fields);
-    res.status(201).json({ ok: true, id: result.id, url: result.url });
+    assertBodySize(req.headers['content-length'] || req.rawBodyLength);
+    const body = parseBody(req.body);
+    if (isHoneypotTriggered(body)) return res.status(201).json({ ok: true });
+    assertRateLimit(clientIp(req));
+    const { kind, fields } = validateSubmission(body);
+    await createNotionPage(kind, fields);
+    res.status(201).json({ ok: true });
   } catch (error) {
-    res.status(Number.isInteger(error.status) ? error.status : 400).json({ error: error.message || 'Unable to create the Notion record.' });
+    const { status, message } = safeError(error);
+    res.status(status).json({ error: message });
   }
+});
+
+app.use('/api/notion/submit', (_req, res) => {
+  res.status(405).json({ error: 'Method not allowed.' });
+});
+
+app.use((error, _req, res, next) => {
+  if (error?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'The submission is too large.' });
+  }
+  if (error instanceof SyntaxError) {
+    return res.status(400).json({ error: 'Submit the form as JSON.' });
+  }
+  return next(error);
 });
 
 app.use(express.static(path.join(root, 'dist')));

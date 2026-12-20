@@ -1,13 +1,27 @@
 import { createNotionPage, validateSubmission } from '../../server/notion.js';
+import {
+  assertBodySize,
+  assertMethod,
+  assertRateLimit,
+  clientIp,
+  isHoneypotTriggered,
+  parseBody,
+  safeError,
+} from '../../server/protect.js';
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+  res.setHeader('Cache-Control', 'no-store');
   try {
-    const { kind, fields } = validateSubmission(req.body);
-    const result = await createNotionPage(kind, fields);
-    return res.status(201).json({ ok: true, id: result.id, url: result.url });
+    assertMethod(req.method, 'POST');
+    assertBodySize(req.headers['content-length']);
+    const body = parseBody(req.body);
+    if (isHoneypotTriggered(body)) return res.status(201).json({ ok: true });
+    assertRateLimit(clientIp(req));
+    const { kind, fields } = validateSubmission(body);
+    await createNotionPage(kind, fields);
+    return res.status(201).json({ ok: true });
   } catch (error) {
-    const status = Number.isInteger(error.status) ? error.status : 400;
-    return res.status(status).json({ error: error.message || 'Unable to create the Notion record.' });
+    const { status, message } = safeError(error);
+    return res.status(status).json({ error: message });
   }
 }

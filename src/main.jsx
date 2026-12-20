@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NAV_GROUPS, NOTION_LINKS, TRIP_CONFIG, WEEK_ONE_CARDS } from './config';
+import ParticipantForm from './ParticipantForm.jsx';
 import './styles.css';
 
 const ICONS = {
@@ -171,9 +172,25 @@ function ItineraryPage() {
   return <PageShell pageClass="inner-page"><PageIntro overline="Trip information" title="Trip itinerary" text="The official schedule will take shape here once the cabin, activities, meals, and timing are confirmed." icon="calendar" /><section className="empty-state empty-state--itinerary"><div className="itinerary-lines"><span /><span /><span /><span /></div><p className="overline">Coming soon</p><h2>The best parts are still being planned.</h2><p>The official trip itinerary is still being planned. Check back for updates as we confirm the cabin, activities, meals, and schedule.</p><a className="text-link" href="/" onClick={handleInternalClick}>Return to trip HQ <ExternalArrow /></a></section></PageShell>;
 }
 
+function useNotionStatus() {
+  const [status, setStatus] = useState({ loaded: false, forms: {} });
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/notion/status')
+      .then((response) => response.json())
+      .then((body) => { if (!cancelled) setStatus({ loaded: true, forms: body.forms || {}, enabled: Boolean(body.formSubmissionsEnabled) }); })
+      .catch(() => { if (!cancelled) setStatus({ loaded: true, forms: {}, enabled: false }); });
+    return () => { cancelled = true; };
+  }, []);
+  return status;
+}
+
 function LinkedTaskPage({ type }) {
   const card = WEEK_ONE_CARDS.find((item) => item.id === type);
-  return <PageShell pageClass="inner-page"><PageIntro overline="Week One task" title={card.title} text={card.description} icon={type === 'cooking' ? 'utensils' : type === 'coordinator' ? 'users' : 'check'} /><section className="task-panel"><div className="task-panel-number">{type === 'registration' ? '01' : type === 'coordinator' ? '02' : '03'}</div><div><p className="overline">Continue in Notion</p><h2>{type === 'registration' ? 'Registration lives in the shared portal.' : type === 'coordinator' ? 'Choose a role that helps the trip come together.' : 'Help make the meals feel like home.'}</h2><p>This page is the navigation layer. The shared Notion page remains the source of truth for responses and planning records.</p>{card.deadline && <div className="deadline deadline--large"><Icon name="calendar" size={16} /><span>Deadline</span><strong>{card.deadline}</strong></div>}<a className="button button--dark" href={card.href} target="_blank" rel="noreferrer">Open in Notion <ExternalArrow /></a></div></section></PageShell>;
+  const status = useNotionStatus();
+  const form = status.forms?.[type];
+  const formsEnabled = Boolean(form?.enabled);
+  return <PageShell pageClass="inner-page"><PageIntro overline="Week One task" title={card.title} text={card.description} icon={type === 'cooking' ? 'utensils' : type === 'coordinator' ? 'users' : 'check'} /><section className="task-panel"><div className="task-panel-number">{type === 'registration' ? '01' : type === 'coordinator' ? '02' : '03'}</div><div><p className="overline">{formsEnabled ? 'Website form' : 'Continue in Notion'}</p><h2>{type === 'registration' ? 'Registration lives in the shared portal.' : type === 'coordinator' ? 'Choose a role that helps the trip come together.' : 'Help make the meals feel like home.'}</h2><p>{formsEnabled ? 'Submit the form below. The shared Notion database remains the source of truth for planning records.' : 'This page is the navigation layer. The shared Notion page remains the source of truth for responses and planning records.'}</p>{card.deadline && <div className="deadline deadline--large"><Icon name="calendar" size={16} /><span>Deadline</span><strong>{card.deadline}</strong></div>}{formsEnabled ? <ParticipantForm kind={type} schema={form} notionHref={card.href} /> : <a className="button button--dark" href={card.href} target="_blank" rel="noreferrer">Open in Notion <ExternalArrow /></a>}</div></section></PageShell>;
 }
 
 function NotFoundPage() { return <PageShell pageClass="inner-page"><PageIntro overline="Cabin Trip HQ" title="That trail is not mapped yet." text="Use the navigation to return to the trip home base." icon="mountain" /><a className="button button--dark" href="/" onClick={handleInternalClick}>Return home <ExternalArrow /></a></PageShell>; }

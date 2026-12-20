@@ -1,14 +1,16 @@
 import { notionConfiguration } from '../../server/notion.js';
 
-export default function handler(_req, res) {
-  const { hasToken, configuredKinds } = notionConfiguration();
+export default function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+  const { hasToken, configuredKinds, forms } = notionConfiguration();
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({
+  return res.status(200).json({
     configured: hasToken && configuredKinds.length > 0,
     configuredKinds,
     formSubmissionsEnabled: hasToken && configuredKinds.length > 0,
+    forms,
     message: hasToken && configuredKinds.length > 0
       ? 'Notion integration is configured for the listed form types.'
-      : 'Configure the server-only Notion environment variables before accepting submissions.',
+      : 'Configure the server-only Notion environment variables and confirmed property mappings before accepting submissions.',
   });
 }
