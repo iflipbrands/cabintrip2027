@@ -1,7 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 const EMPTY_STATUS = { loading: false, success: '', error: '' };
-const LONG_TEXT = new Set(['notes', 'comments', 'allergies', 'dietary_restrictions', 'favorite_foods', 'food_dislikes', 'additional_notes', 'ingredient_needs', 'equipment_needs']);
+const LONG_TEXT = new Set(['notes', 'comments', 'allergies', 'dietary_restrictions', 'favorite_foods', 'food_dislikes', 'additional_notes', 'ingredient_needs', 'equipment_needs', 'proposed_dish']);
+
+const MEAL_ICONS = {
+  breakfast: <><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9Z" /><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" /><path d="M8 3v3M11 3v3M14 3v3" /></>,
+  lunch: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  dinner: <path d="M16.5 13.5A6.5 6.5 0 0 1 10 4.2 7 7 0 1 0 19.8 14a6.4 6.4 0 0 1-3.3-.5Z" />,
+};
 
 function inputType(type) {
   if (type === 'email') return 'email';
@@ -11,9 +17,36 @@ function inputType(type) {
   return 'text';
 }
 
-function Field({ field, value, onChange, disabled }) {
+function mealKind(option) {
+  const text = String(option).toLowerCase();
+  if (text.includes('breakfast')) return 'breakfast';
+  if (text.includes('lunch')) return 'lunch';
+  if (text.includes('dinner')) return 'dinner';
+  return '';
+}
+
+function MealIcon({ option }) {
+  const kind = mealKind(option);
+  if (!kind) return null;
+  return <svg aria-hidden="true" className="meal-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{MEAL_ICONS[kind]}</svg>;
+}
+
+function Field({ field, value, onChange, disabled, participants, participantsState }) {
   const id = `field-${field.name}`;
   const describedBy = field.required ? `${id}-required` : undefined;
+
+  if (field.source === 'directory') {
+    const options = participants || [];
+    return <div className="form-field">
+      <label htmlFor={id}>{field.label}{field.required ? ' *' : ''}</label>
+      <select id={id} name={field.name} value={value || ''} onChange={(event) => onChange(field.name, event.target.value)} disabled={disabled || participantsState !== 'ready' || options.length === 0} required={field.required}>
+        <option value="">{participantsState === 'loading' ? 'Loading names…' : 'Choose your name'}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+      {participantsState === 'error' && <p className="form-error">The directory could not be loaded right now.</p>}
+      {participantsState === 'ready' && options.length === 0 && <p className="form-help">Your name needs to be in the group directory before you can sign up.</p>}
+    </div>;
+  }
 
   if (field.type === 'checkbox') {
     return <label className="form-check" htmlFor={id}>
@@ -30,6 +63,29 @@ function Field({ field, value, onChange, disabled }) {
         {(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
     </div>;
+  }
+
+  if (field.type === 'multi_select' && field.single) {
+    const selected = Array.isArray(value) ? value[0] || '' : value || '';
+    return <fieldset className="form-field form-multi">
+      <legend>{field.label}{field.required ? ' *' : ''}</legend>
+      <p className="form-help">Choose one meal. To cook another meal, sign up again.</p>
+      {(field.options || []).map((option) => {
+        const optionId = `${id}-${option.replace(/\s+/g, '-').toLowerCase()}`;
+        return <label className="form-check" htmlFor={optionId} key={option}>
+          <input
+            id={optionId}
+            type="radio"
+            name={field.name}
+            checked={selected === option}
+            disabled={disabled}
+            onChange={() => onChange(field.name, [option])}
+          />
+          <MealIcon option={option} />
+          <span>{option}</span>
+        </label>;
+      })}
+    </fieldset>;
   }
 
   if (field.type === 'multi_select') {
@@ -79,10 +135,38 @@ function Field({ field, value, onChange, disabled }) {
 
 export default function ParticipantForm({ kind, schema, notionHref }) {
   const fields = schema?.fields || [];
+  const needsDirectory = fields.some((field) => field.source === 'directory');
   const initial = useMemo(() => Object.fromEntries(fields.map((field) => [field.name, field.type === 'checkbox' ? false : field.type === 'multi_select' ? [] : ''])), [fields]);
   const [values, setValues] = useState(initial);
   const [website, setWebsite] = useState('');
   const [status, setStatus] = useState(EMPTY_STATUS);
+  const [participants, setParticipants] = useState([]);
+  const [participantsState, setParticipantsState] = useState(needsDirectory ? 'loading' : 'ready');
+
+  useEffect(() => {
+    setValues(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    if (!needsDirectory) return undefined;
+    let cancelled = false;
+    setParticipantsState('loading');
+    fetch('/api/notion/participants')
+      .then((response) => response.json().then((body) => ({ ok: response.ok, body })))
+      .then(({ ok, body }) => {
+        if (cancelled) return;
+        if (!ok) throw new Error(body.error || 'Unable to load the directory right now.');
+        setParticipants(Array.isArray(body.participants) ? body.participants : []);
+        setParticipantsState('ready');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setParticipants([]);
+          setParticipantsState('error');
+        }
+      });
+    return () => { cancelled = true; };
+  }, [needsDirectory]);
 
   function update(name, value) {
     setValues((current) => ({ ...current, [name]: value }));
@@ -138,12 +222,12 @@ export default function ParticipantForm({ kind, schema, notionHref }) {
 
   return <form className="participant-form" onSubmit={onSubmit} noValidate>
     <p className="form-help">Required fields are marked with an asterisk. You can also <a href={notionHref} target="_blank" rel="noreferrer">open the original Notion page</a>.</p>
-    {fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={update} disabled={status.loading} />)}
+    {fields.map((field) => <Field key={field.name} field={field} value={values[field.name]} onChange={update} disabled={status.loading} participants={participants} participantsState={participantsState} />)}
     <div className="hp-field" aria-hidden="true">
       <label htmlFor={`${kind}-website`}>Website</label>
       <input id={`${kind}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} />
     </div>
-    <button className="button button--dark" type="submit" disabled={status.loading}>{status.loading ? 'Saving…' : 'Submit'}</button>
+    <button className="button button--dark" type="submit" disabled={status.loading || (needsDirectory && (participantsState !== 'ready' || participants.length === 0))}>{status.loading ? 'Saving…' : 'Submit'}</button>
     <div className="form-status" role="status" aria-live="polite">
       {status.success && <p className="form-success">{status.success}</p>}
       {status.error && <p className="form-error">{status.error}</p>}

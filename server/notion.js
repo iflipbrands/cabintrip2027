@@ -64,7 +64,8 @@ function mappingEntries(mapping) {
     if (!propertyName || !ALLOWED_TYPES.has(type) || type === 'title') return [];
     const label = typeof rule === 'object' && rule?.label ? String(rule.label) : field.replace(/_/g, ' ').replace(/^\w/, (char) => char.toUpperCase());
     const options = typeof rule === 'object' && Array.isArray(rule?.options) ? rule.options.map((item) => String(item)).filter(Boolean) : [];
-    return [{ field, propertyName, type, required: Boolean(typeof rule === 'object' && rule?.required), label, options }];
+    const source = typeof rule === 'object' && rule?.source === 'directory' ? 'directory' : '';
+    return [{ field, propertyName, type, required: Boolean(typeof rule === 'object' && rule?.required), label, options, single: Boolean(typeof rule === 'object' && rule?.single), source }];
   });
 }
 
@@ -188,6 +189,8 @@ export function publicFormSchema(enabledKinds = notionConfiguration().configured
             type: field.type,
             required: field.required,
             options: field.options,
+            single: Boolean(field.single),
+            source: field.source || '',
           }))
         : [],
     };
@@ -252,7 +255,54 @@ export async function createNotionPage(kind, fields) {
   return { ok: true };
 }
 
-export function validateSubmission(body) {
+function directoryDatabaseId() {
+  const value = process.env.NOTION_DIRECTORY_DATABASE_ID;
+  return isPlaceholder(value) ? '' : String(value).trim();
+}
+
+function plainTitle(property) {
+  if (!property) return '';
+  if (property.type === 'title') return (property.title || []).map((item) => item.plain_text || '').join('').trim();
+  if (property.type === 'rich_text') return (property.rich_text || []).map((item) => item.plain_text || '').join('').trim();
+  return '';
+}
+
+export async function listDirectoryNicknames() {
+  if (!process.env.NOTION_API_TOKEN || isPlaceholder(process.env.NOTION_API_TOKEN)) {
+    throw httpError('The group directory is not available yet.', 503);
+  }
+  const databaseId = directoryDatabaseId();
+  if (!databaseId) throw httpError('The group directory is not available yet.', 503);
+
+  const nicknames = [];
+  let cursor;
+  do {
+    const response = await fetch(`${NOTION_DATABASE_URL}/${databaseId}/query`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.NOTION_API_TOKEN}`,
+        'Content-Type': 'application/json',
+        'Notion-Version': NOTION_VERSION,
+      },
+      body: JSON.stringify({
+        page_size: 100,
+        ...(cursor ? { start_cursor: cursor } : {}),
+        filter: { property: 'Approved for Directory', checkbox: { equals: true } },
+      }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw httpError('Unable to load the directory right now.', response.status >= 500 ? 502 : 400);
+    for (const page of body.results || []) {
+      const nickname = plainTitle(page?.properties?.['Public Nickname']);
+      if (nickname) nicknames.push(nickname);
+    }
+    cursor = body.has_more ? body.next_cursor : undefined;
+  } while (cursor);
+
+  return [...new Set(nicknames)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
+export async function validateSubmission(body) {
   const kind = body?.kind;
   const fields = body?.fields;
   if (!KIND_CONFIG[kind]) throw httpError('Choose a valid form type.', 400);
@@ -281,10 +331,22 @@ export function validateSubmission(body) {
   if (kindReady(kind)) {
     const config = getConfig(kind);
     for (const field of config.fields) {
+      if (field.single && typeof clean[field.field] === 'string' && clean[field.field]) {
+        clean[field.field] = [clean[field.field]];
+      }
       const value = clean[field.field];
       const missing = value === undefined || value === '' || (Array.isArray(value) && value.length === 0) || (field.type === 'checkbox' && field.required && value !== true);
       if (field.required && missing) {
         throw httpError('Please complete the required fields.', 400);
+      }
+      if (field.single && Array.isArray(value) && value.length > 1) {
+        throw httpError('Choose one meal.', 400);
+      }
+      if (field.source === 'directory') {
+        const allowed = await listDirectoryNicknames();
+        if (!allowed.includes(String(value || ''))) {
+          throw httpError('Choose your name from the group directory.', 400);
+        }
       }
     }
   }

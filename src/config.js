@@ -15,11 +15,20 @@ export const TRIP_CONFIG = {
   activeWeek: 'Week One',
   deadline: 'December 27, 2026',
   tagline: 'One Trip. One Easy Place to Stay in the Loop.',
-  heroImage: 'linear-gradient(125deg, rgba(7,23,18,0.25), rgba(7,23,18,0.92)), radial-gradient(ellipse at 72% 32%, #6f8f87 0 10%, #385f53 28%, #18372e 58%, #0c1c18 100%)',
+  heroImage: '/assets/luxury-cabin-hero.jpg',
+  pageImages: {
+    registration: '/assets/signup-tech-cabin.jpg',
+    coordinator: '/assets/coordinator-planning-table.jpg',
+    cooking: '/assets/cooking-alfredo-steak.jpg',
+    directory: '/assets/signup-tech-cabin.jpg',
+    announcements: '/assets/coordinator-planning-table.jpg',
+    itinerary: '/assets/luxury-cabin-hero.jpg',
+    weeks: '/assets/luxury-cabin-hero.jpg'
+  },
   cardImages: {
-    registration: 'linear-gradient(135deg, #b98851, #425f52 52%, #18372e)',
-    coordinator: 'linear-gradient(135deg, #6e8c86, #274b40 55%, #10251f)',
-    cooking: 'linear-gradient(135deg, #d0a15e, #6e563c 48%, #2a3f35)'
+    registration: '/assets/signup-tech-cabin.jpg',
+    coordinator: '/assets/coordinator-planning-table.jpg',
+    cooking: '/assets/cooking-alfredo-steak.jpg'
   }
 };
 
@@ -27,7 +36,7 @@ export const WEEK_ONE_CARDS = [
   {
     id: 'registration',
     eyebrow: 'Start here',
-    title: 'Registration',
+    title: 'Sign up for trip',
     description: 'Register for the Colorado cabin trip and share the details the planning team needs.',
     action: 'Register now',
     href: NOTION_LINKS.registration,
@@ -36,7 +45,7 @@ export const WEEK_ONE_CARDS = [
   {
     id: 'coordinator',
     eyebrow: 'Volunteer',
-    title: 'Coordinator sign-ups',
+    title: 'Coordinator sign up',
     description: 'Help organize the trip by volunteering for a planning role that fits your strengths.',
     action: 'Sign up now',
     href: NOTION_LINKS.coordinatorSignUps,
@@ -46,8 +55,8 @@ export const WEEK_ONE_CARDS = [
   {
     id: 'cooking',
     eyebrow: 'Volunteer',
-    title: 'Cooking sign-ups',
-    description: 'Volunteer to help prepare one or more meals during the trip, from breakfast to dinner.',
+    title: 'Cooking sign up',
+    description: 'Choose one meal to help prepare, then share the dish and a short description.',
     action: 'Sign up now',
     href: NOTION_LINKS.cookingSignUps,
     imagePosition: 'cooking'

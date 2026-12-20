@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createNotionPage, notionConfiguration, validateSubmission } from './notion.js';
+import { createNotionPage, listDirectoryNicknames, notionConfiguration, validateSubmission } from './notion.js';
 import {
   MAX_BODY_BYTES,
   assertBodySize,
@@ -47,13 +47,24 @@ app.get('/api/notion/status', (_req, res) => {
   });
 });
 
+app.get('/api/notion/participants', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const participants = await listDirectoryNicknames();
+    res.json({ participants });
+  } catch (error) {
+    const { status, message } = safeError(error);
+    res.status(status).json({ error: message === 'Unable to save the response right now.' ? 'Unable to load the directory right now.' : message });
+  }
+});
+
 app.post('/api/notion/submit', async (req, res) => {
   try {
     assertBodySize(req.headers['content-length'] || req.rawBodyLength);
     const body = parseBody(req.body);
     if (isHoneypotTriggered(body)) return res.status(201).json({ ok: true });
     assertRateLimit(clientIp(req));
-    const { kind, fields } = validateSubmission(body);
+    const { kind, fields } = await validateSubmission(body);
     await createNotionPage(kind, fields);
     res.status(201).json({ ok: true });
   } catch (error) {

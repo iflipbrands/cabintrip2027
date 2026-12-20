@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     const body = parseBody(req.body);
     if (isHoneypotTriggered(body)) return res.status(201).json({ ok: true });
     assertRateLimit(clientIp(req));
-    const { kind, fields } = validateSubmission(body);
+    const { kind, fields } = await validateSubmission(body);
     await createNotionPage(kind, fields);
     return res.status(201).json({ ok: true });
   } catch (error) {

@@ -50,6 +50,7 @@ Enter real values only in a local `.env` file or in **Vercel Project Settings > 
 | `NOTION_REGISTRATION_DATABASE_ID` | Yes, for registration writes | Live registration database ID. |
 | `NOTION_COORDINATOR_DATABASE_ID` | Yes, for coordinator writes | Live coordinator responses database ID. |
 | `NOTION_COOKING_DATABASE_ID` | Yes, for cooking writes | Live cooking responses database ID. |
+| `NOTION_DIRECTORY_DATABASE_ID` | Yes, for coordinator and cooking sign-ups | Live Group Directory database ID. Used to list approved public nicknames. |
 | `NOTION_REGISTRATION_TITLE_PROPERTY` | Yes, for registration writes | Exact title property name from that database. |
 | `NOTION_COORDINATOR_TITLE_PROPERTY` | Yes, for coordinator writes | Exact title property name from that database. |
 | `NOTION_COOKING_TITLE_PROPERTY` | Yes, for cooking writes | Exact title property name from that database. |
