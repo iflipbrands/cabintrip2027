@@ -32,12 +32,14 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/notion/status', (_req, res) => {
-  const { hasToken, configuredKinds, forms } = notionConfiguration();
+  const { hasToken, configuredKinds, forms, checks } = notionConfiguration();
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     configured: hasToken && configuredKinds.length > 0,
     configuredKinds,
     formSubmissionsEnabled: hasToken && configuredKinds.length > 0,
+    hasToken,
+    checks,
     forms,
     message: hasToken && configuredKinds.length > 0
       ? 'Notion integration is configured for the listed form types.'

@@ -144,13 +144,32 @@ function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 320;
 }
 
+function kindDiagnostics(kind) {
+  const config = KIND_CONFIG[kind];
+  const databaseId = config.id();
+  const titleProperty = String(config.title() || '').trim();
+  let mappingValid = true;
+  try {
+    config.mapping();
+  } catch {
+    mappingValid = false;
+  }
+  return {
+    hasDatabaseId: Boolean(databaseId) && !isPlaceholder(databaseId),
+    hasTitle: Boolean(titleProperty),
+    mappingValid,
+  };
+}
+
 export function notionConfiguration() {
   const token = process.env.NOTION_API_TOKEN;
   const hasToken = Boolean(token) && !isPlaceholder(token);
   const configuredKinds = Object.keys(KIND_CONFIG).filter((kind) => hasToken && kindReady(kind));
+  const checks = Object.fromEntries(Object.keys(KIND_CONFIG).map((kind) => [kind, kindDiagnostics(kind)]));
   return {
     hasToken,
     configuredKinds,
+    checks,
     forms: publicFormSchema(configuredKinds),
   };
 }
